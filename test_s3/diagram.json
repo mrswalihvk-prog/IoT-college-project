@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "author": "ESP32-S3 Hardware Test (Relay-Switched Light & Fan)",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-s3-devkitc-1", "id": "esp", "top": 60, "left": 140, "attrs": {} },
+    { "type": "wokwi-pir-motion-sensor", "id": "pir1", "top": 40, "left": -150, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "relay_light", "top": 20, "left": 410, "attrs": {} },
+    { "type": "wokwi-led", "id": "led_room", "top": 20, "left": 610, "attrs": { "color": "red", "label": "Room Light (Relay K1)" } },
+    { "type": "wokwi-resistor", "id": "r_room", "top": 110, "left": 600, "attrs": { "value": "220" } },
+    { "type": "wokwi-relay-module", "id": "relay_fan", "top": 200, "left": 410, "attrs": {} },
+    { "type": "wokwi-led", "id": "fan_motor", "top": 210, "left": 610, "attrs": { "color": "green", "label": "Ceiling Fan (Relay K2)" } },
+    { "type": "wokwi-resistor", "id": "r_fan", "top": 300, "left": 600, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "pir1:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "pir1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "pir1:OUT", "esp:4", "cyan", [ "v0" ] ],
+
+    [ "relay_light:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "relay_light:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "relay_light:IN", "esp:5", "blue", [ "v0" ] ],
+    [ "relay_light:COM", "esp:5V", "red", [ "v0" ] ],
+    [ "relay_light:NO", "led_room:A", "orange", [ "v0" ] ],
+    [ "led_room:C", "r_room:1", "green", [ "v0" ] ],
+    [ "r_room:2", "esp:GND.2", "black", [ "v0" ] ],
+
+    [ "relay_fan:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "relay_fan:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "relay_fan:IN", "esp:6", "purple", [ "v0" ] ],
+    [ "relay_fan:COM", "esp:5V", "red", [ "v0" ] ],
+    [ "relay_fan:NO", "fan_motor:A", "green", [ "v0" ] ],
+    [ "fan_motor:C", "r_fan:1", "green", [ "v0" ] ],
+    [ "r_fan:2", "esp:GND.2", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}

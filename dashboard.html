@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Smart Home 5-in-1 Central Hub</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 18px;
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .logo-area h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .logo-area span { font-size: 0.75rem; color: #94a3b8; }
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .status-badge.connected { color: #10b981; background: rgba(16, 185, 129, 0.15); }
+    .status-badge.disconnected { color: #ef4444; background: rgba(239, 68, 68, 0.15); }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .connected .pulse-dot { background: #10b981; box-shadow: 0 0 10px #10b981; animation: pulse 1.5s infinite; }
+    .disconnected .pulse-dot { background: #ef4444; }
+    @keyframes pulse { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.6);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+    }
+    .card.active {
+      background: rgba(49, 46, 129, 0.35);
+      border-color: rgba(99, 102, 241, 0.5);
+      box-shadow: 0 8px 24px -6px rgba(99, 102, 241, 0.3);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .card.active .icon-box { background: #6366f1; box-shadow: 0 0 16px rgba(99, 102, 241, 0.5); }
+    
+    .toggle { position: relative; width: 48px; height: 26px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: rgba(255, 255, 255, 0.15);
+      transition: .3s;
+      border-radius: 34px;
+    }
+    .slider:before {
+      position: absolute; content: "";
+      height: 18px; width: 18px; left: 4px; bottom: 4px;
+      background-color: white; transition: .3s; border-radius: 50%;
+    }
+    input:checked + .slider { background-color: #6366f1; }
+    input:checked + .slider:before { transform: translateX(22px); }
+    .card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 4px; }
+    .card p { font-size: 0.75rem; color: #94a3b8; }
+
+    /* Water Tank Card */
+    .tank-card {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));
+      padding: 18px;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .tank-content {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-top: 12px;
+    }
+    .water-gauge {
+      width: 70px;
+      height: 110px;
+      border: 3px solid rgba(56, 189, 248, 0.4);
+      border-radius: 14px;
+      position: relative;
+      overflow: hidden;
+      background: rgba(15, 23, 42, 0.6);
+    }
+    .water-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      transition: height 0.6s ease;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.6);
+    }
+    .water-percentage { font-size: 2.2rem; font-weight: 700; color: #38bdf8; }
+    .water-details { display: flex; gap: 16px; margin-top: 8px; }
+    .detail-item { font-size: 0.78rem; color: #94a3b8; }
+    .detail-item b { color: #f1f5f9; display: block; font-size: 0.9rem; margin-top: 2px; }
+
+    .voice-banner {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .voice-banner p { font-size: 0.78rem; color: #94a3b8; line-height: 1.4; }
+    .voice-banner b { color: #e2e8f0; }
+  </style>
+</head>
+<body>
+
+  <!-- Top App Header -->
+  <header>
+    <div class="logo-area">
+      <h1>Smart Home Touch Panel</h1>
+      <span>5-in-1 System + Voice Sync</span>
+    </div>
+    <div class="status-badge disconnected" id="connBadge">
+      <div class="pulse-dot"></div>
+      <span id="connText">CONNECTING...</span>
+    </div>
+  </header>
+
+  <!-- Water Tank Live Card -->
+  <div class="tank-card">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h3 style="font-size: 1rem; font-weight: 600;">Water Tank Level</h3>
+        <p style="font-size: 0.75rem; color: #94a3b8;">Ultrasonic &amp; Auto Pump (&le;20% ON / &ge;95% OFF)</p>
+      </div>
+      <div class="icon-box" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8;">💧</div>
+    </div>
+    <div class="tank-content">
+      <div class="water-gauge">
+        <div class="water-fill" id="waterFill"></div>
+      </div>
+      <div style="flex: 1;">
+        <div class="water-percentage" id="waterPercentText">0%</div>
+        <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 2px;">Pump: <b id="pumpStatusText" style="color: #94a3b8;">OFF</b></p>
+        <div class="water-details">
+          <div class="detail-item">
+            Distance:
+            <b id="distanceText">-- cm</b>
+          </div>
+          <div class="detail-item">
+            Pump Relay:
+            <b id="pumpRelayText">OFF</b>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Appliance Grid -->
+  <div class="grid">
+    <!-- 1. Room Light -->
+    <div class="card" id="cardLight">
+      <div class="card-top">
+        <div class="icon-box">💡</div>
+        <label class="toggle">
+          <input type="checkbox" id="toggleLight" onchange="sendDeviceCommand('light', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div>
+        <h3>Room Light</h3>
+        <p id="lightSubtext">PIR Motion Enabled</p>
+      </div>
+    </div>
+
+    <!-- 2. Ceiling Fan -->
+    <div class="card" id="cardFan">
+      <div class="card-top">
+        <div class="icon-box">🌀</div>
+        <label class="toggle">
+          <input type="checkbox" id="toggleFan" onchange="sendDeviceCommand('fan', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div>
+        <h3>Ceiling Fan</h3>
+        <p id="fanSubtext">Touch / Voice Control</p>
+      </div>
+    </div>
+
+    <!-- 3. Bed Foot-Level Night Light -->
+    <div class="card" id="cardBed" style="grid-column: 1 / -1;">
+      <div class="card-top">
+        <div>
+          <h3>Bed Foot Night Light</h3>
+          <p id="bedSubtext">Auto: Turns ON when foot touches floor</p>
+        </div>
+        <div class="icon-box" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b;">🛏️</div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+        <span style="font-size: 0.8rem; color: #94a3b8;">Manual Override:</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggleBed" onchange="sendDeviceCommand('bedlight', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Assistant Info -->
+  <div class="voice-banner">
+    <div class="icon-box" style="background: rgba(99, 102, 241, 0.2); color: #818cf8;">🎙️</div>
+    <div>
+      <h3 style="font-size: 0.9rem; font-weight: 600; margin-bottom: 2px;">Google Assistant &amp; Alexa Ready</h3>
+      <p>Linked via <b>Sinric Pro</b> — say <i>"Hey Google, turn on Room Light"</i> or <i>"Alexa, turn off Fan"</i>.</p>
+    </div>
+  </div>
+
+  <script>
+    const broker = "broker.hivemq.com";
+    const port = 8884;
+    const clientId = "phone_client_" + Math.random().toString(16).substring(2, 8);
+    const TOPIC_PREFIX = "unais_smarthome_2026/";
+
+    const client = new Paho.MQTT.Client(broker, port, clientId);
+
+    client.onConnectionLost = onConnectionLost;
+    client.onMessageArrived = onMessageArrived;
+
+    client.connect({
+      useSSL: true,
+      onSuccess: onConnect,
+      onFailure: onConnectFailure
+    });
+
+    function onConnect() {
+      document.getElementById('connBadge').className = 'status-badge connected';
+      document.getElementById('connText').innerText = 'LIVE SYNC';
+      client.subscribe(TOPIC_PREFIX + "telemetry");
+    }
+
+    function onConnectFailure(err) {
+      document.getElementById('connBadge').className = 'status-badge disconnected';
+      document.getElementById('connText').innerText = 'DISCONNECTED';
+      setTimeout(() => client.connect({ useSSL: true, onSuccess: onConnect, onFailure: onConnectFailure }), 5000);
+    }
+
+    function onConnectionLost(responseObject) {
+      if (responseObject.errorCode !== 0) {
+        document.getElementById('connBadge').className = 'status-badge disconnected';
+        document.getElementById('connText').innerText = 'RECONNECTING...';
+        setTimeout(() => client.connect({ useSSL: true, onSuccess: onConnect, onFailure: onConnectFailure }), 3000);
+      }
+    }
+
+    function onMessageArrived(message) {
+      const topic = message.destinationName;
+      const payload = message.payloadString;
+
+      if (topic === TOPIC_PREFIX + "telemetry") {
+        try {
+          const data = JSON.parse(payload);
+
+          // 1. Water
+          document.getElementById('waterPercentText').innerText = data.water + "%";
+          document.getElementById('waterFill').style.height = data.water + "%";
+          document.getElementById('distanceText').innerText = data.dist + " cm";
+
+          // 2. Pump
+          if (data.pump === 1) {
+            document.getElementById('pumpStatusText').innerText = 'RUNNING (Auto)';
+            document.getElementById('pumpStatusText').style.color = '#ef4444';
+            document.getElementById('pumpRelayText').innerText = 'ON';
+            document.getElementById('pumpRelayText').style.color = '#10b981';
+          } else {
+            document.getElementById('pumpStatusText').innerText = 'OFF';
+            document.getElementById('pumpStatusText').style.color = '#94a3b8';
+            document.getElementById('pumpRelayText').innerText = 'OFF';
+            document.getElementById('pumpRelayText').style.color = '#94a3b8';
+          }
+
+          // 3. Light & Fan
+          document.getElementById('toggleLight').checked = (data.light === 1);
+          updateCardStyle('Light', data.light === 1);
+
+          document.getElementById('toggleFan').checked = (data.fan === 1);
+          updateCardStyle('Fan', data.fan === 1);
+
+          // 4. Bed Foot Night Light
+          document.getElementById('toggleBed').checked = (data.bed === 1);
+          updateCardStyle('Bed', data.bed === 1);
+          if (data.bed === 1) {
+            document.getElementById('bedSubtext').innerText = 'Foot Step Active -> Soft Light ON!';
+            document.getElementById('bedSubtext').style.color = '#f59e0b';
+          } else {
+            document.getElementById('bedSubtext').innerText = 'Auto: Turns ON when foot touches floor';
+            document.getElementById('bedSubtext').style.color = '#94a3b8';
+          }
+        } catch (e) {
+          console.error("Parse error:", e);
+        }
+      }
+    }
+
+    function updateCardStyle(device, isActive) {
+      const card = document.getElementById('card' + device);
+      if (isActive) {
+        card.classList.add('active');
+      } else {
+        card.classList.remove('active');
+      }
+    }
+
+    function sendDeviceCommand(device, isChecked) {
+      const cardName = (device === 'bedlight') ? 'Bed' : (device.charAt(0).toUpperCase() + device.slice(1));
+      updateCardStyle(cardName, isChecked);
+      const val = isChecked ? "1" : "0";
+      const message = new Paho.MQTT.Message(val);
+      message.destinationName = TOPIC_PREFIX + "command/" + device;
+      client.send(message);
+    }
+  </script>
+</body>
+</html>

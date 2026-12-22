@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "author": "Smart Home - 5 Core Features + Manual Switches",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 120, "left": 160, "attrs": {} },
+    { "type": "board-ssd1306", "id": "oled1", "top": -90, "left": 180, "attrs": { "i2cAddress": "0x3c" } },
+    { "type": "wokwi-hc-sr04", "id": "sonar1", "top": 40, "left": -130, "attrs": {} },
+    { "type": "wokwi-pir-motion-sensor", "id": "pir1", "top": 190, "left": -130, "attrs": {} },
+    { "type": "wokwi-slide-switch", "id": "bed_sensor", "top": 330, "left": -110, "attrs": {} },
+    { "type": "wokwi-led", "id": "bed_light", "top": 420, "left": -100, "attrs": { "color": "yellow", "label": "Bed Night Light" } },
+    { "type": "wokwi-resistor", "id": "r_bed", "top": 430, "left": -40, "attrs": { "value": "220" } },
+    { "type": "wokwi-pushbutton", "id": "sw_light", "top": 340, "left": 450, "attrs": { "color": "blue", "label": "Light Switch" } },
+    { "type": "wokwi-pushbutton", "id": "sw_fan", "top": 430, "left": 450, "attrs": { "color": "green", "label": "Fan Switch" } },
+    { "type": "wokwi-relay-module", "id": "relay_light", "top": -50, "left": 450, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "relay_fan", "top": 70, "left": 450, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "relay_motor", "top": 190, "left": 450, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "oled1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "oled1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "oled1:SCL", "esp:22", "yellow", [ "v0" ] ],
+    [ "oled1:SDA", "esp:21", "blue", [ "v0" ] ],
+
+    [ "sonar1:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "sonar1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "sonar1:TRIG", "esp:4", "orange", [ "v0" ] ],
+    [ "sonar1:ECHO", "esp:16", "purple", [ "v0" ] ],
+
+    [ "pir1:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "pir1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "pir1:OUT", "esp:27", "cyan", [ "v0" ] ],
+
+    [ "bed_sensor:1", "esp:GND.1", "black", [ "v0" ] ],
+    [ "bed_sensor:2", "esp:33", "brown", [ "v0" ] ],
+
+    [ "bed_light:A", "esp:18", "gold", [ "v0" ] ],
+    [ "bed_light:C", "r_bed:1", "green", [ "v0" ] ],
+    [ "r_bed:2", "esp:GND.1", "black", [ "v0" ] ],
+
+    [ "sw_light:1.l", "esp:32", "blue", [ "v0" ] ],
+    [ "sw_light:2.l", "esp:GND.2", "black", [ "v0" ] ],
+
+    [ "sw_fan:1.l", "esp:25", "green", [ "v0" ] ],
+    [ "sw_fan:2.l", "esp:GND.2", "black", [ "v0" ] ],
+
+    [ "relay_light:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "relay_light:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "relay_light:IN", "esp:23", "blue", [ "v0" ] ],
+
+    [ "relay_fan:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "relay_fan:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "relay_fan:IN", "esp:19", "blue", [ "v0" ] ],
+
+    [ "relay_motor:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "relay_motor:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "relay_motor:IN", "esp:5", "blue", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}

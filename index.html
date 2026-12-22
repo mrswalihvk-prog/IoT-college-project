@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32-S3 Smart Home — Test Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: rgba(30, 41, 59, 0.85);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+    body {
+      background: radial-gradient(circle at top right, #1e293b, #0f172a 65%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    .sub { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+    .connected .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .connected { color: var(--green); border-color: rgba(16,185,129,0.35); }
+    .disconnected { color: #fca5a5; border-color: rgba(239,68,68,0.35); }
+
+    .grid {
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .card.active {
+      border-color: rgba(59, 130, 246, 0.55);
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.14);
+    }
+    .card.active-green {
+      border-color: rgba(16, 185, 129, 0.55);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.14);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .title { font-size: 1.05rem; font-weight: 600; }
+    .pin { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .state-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--muted);
+    }
+    .state-pill.on { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .state-pill.motion { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+
+    .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: #334155; transition: 0.25s; border-radius: 28px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px;
+      left: 4px; bottom: 4px; background: #fff; transition: 0.25s; border-radius: 50%;
+    }
+    input:checked + .slider { background: var(--blue); }
+    input:checked + .slider:before { transform: translateX(24px); }
+
+    .footer-note {
+      width: 100%;
+      max-width: 920px;
+      margin-top: 18px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.55);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px; color: #e2e8f0; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>ESP32-S3-N16R8 Test Dashboard</h1>
+      <div class="sub">Relay-Switched Control &bull; Broker: <code>broker.hivemq.com</code></div>
+    </div>
+    <div id="connBadge" class="status-badge disconnected">
+      <span class="dot"></span>
+      <span id="connText">CONNECTING...</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <div class="card" id="cardLight">
+      <div class="card-top">
+        <div>
+          <div class="title">Room Light (LED)</div>
+          <div class="pin">Relay K1 (GPIO 5 &rarr; IN1 &rarr; COM1 / NO1)</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggleLight" onchange="sendCmd('light', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div><span id="pillLight" class="state-pill">OFF</span></div>
+    </div>
+
+    <div class="card" id="cardFan">
+      <div class="card-top">
+        <div>
+          <div class="title">Ceiling Fan (DC Motor)</div>
+          <div class="pin">Relay K2 (GPIO 6 &rarr; IN2 &rarr; COM2 / NO2)</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggleFan" onchange="sendCmd('fan', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div><span id="pillFan" class="state-pill">OFF</span></div>
+    </div>
+
+    <div class="card" id="cardPir">
+      <div class="card-top">
+        <div>
+          <div class="title">HW-416A PIR Auto Mode</div>
+          <div class="pin">Motion Input (GPIO 4)</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="togglePir" checked onchange="sendCmd('pir', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div><span id="pillPir" class="state-pill">IDLE</span></div>
+    </div>
+  </main>
+
+  <div class="footer-note">
+    <span>Each module is fault-isolated: if one sensor or relay fails, all others keep working.</span>
+    <span>Topic: <code>unais_smarthome_2026/</code></span>
+  </div>
+
+  <script>
+    const TOPIC_PREFIX = "unais_smarthome_2026/";
+    const clientId = "s3_dash_" + Math.random().toString(16).substring(2, 8);
+    const client = new Paho.MQTT.Client("broker.hivemq.com", 8884, clientId);
+
+    function setConn(ok, label) {
+      const badge = document.getElementById("connBadge");
+      badge.className = "status-badge " + (ok ? "connected" : "disconnected");
+      document.getElementById("connText").innerText = label;
+    }
+
+    function connectMQTT() {
+      try {
+        client.connect({
+          useSSL: true,
+          onSuccess: () => {
+            setConn(true, "LIVE SYNC");
+            client.subscribe(TOPIC_PREFIX + "telemetry");
+          },
+          onFailure: () => {
+            setConn(false, "OFFLINE (RETRYING)");
+            setTimeout(connectMQTT, 5000);
+          }
+        });
+      } catch (e) {
+        setConn(false, "OFFLINE");
+      }
+    }
+
+    client.onConnectionLost = () => {
+      setConn(false, "RECONNECTING...");
+      setTimeout(connectMQTT, 3000);
+    };
+
+    function setCardState(name, isOn, onLabel = "ON", offLabel = "OFF", activeClass = "active") {
+      const card = document.getElementById("card" + name);
+      const pill = document.getElementById("pill" + name);
+      const toggle = document.getElementById("toggle" + name);
+      if (toggle) toggle.checked = isOn;
+      if (card) card.className = "card" + (isOn ? " " + activeClass : "");
+      if (pill) {
+        pill.innerText = isOn ? onLabel : offLabel;
+        pill.className = "state-pill" + (isOn ? " on" : "");
+      }
+    }
+
+    client.onMessageArrived = (message) => {
+      if (message.destinationName !== TOPIC_PREFIX + "telemetry") return;
+      try {
+        const d = JSON.parse(message.payloadString);
+        if (typeof d.light === "number") setCardState("Light", d.light === 1);
+        if (typeof d.fan === "number")   setCardState("Fan", d.fan === 1, "SPINNING", "OFF", "active-green");
+
+        if (typeof d.pir_enabled === "number") {
+          document.getElementById("togglePir").checked = (d.pir_enabled === 1);
+        }
+        const pirMotion = (d.pir === 1);
+        const pirEnabled = (d.pir_enabled !== 0);
+        const pirLabel = !pirEnabled ? "DISABLED" : (pirMotion ? "MOTION DETECTED" : "IDLE");
+        document.getElementById("cardPir").className = "card" + (pirMotion && pirEnabled ? " active" : "");
+        const pirPill = document.getElementById("pillPir");
+        pirPill.innerText = pirLabel;
+        pirPill.className = "state-pill" + (pirMotion && pirEnabled ? " motion" : "");
+      } catch (err) {}
+    };
+
+    function sendCmd(device, isOn) {
+      try {
+        if (!client.isConnected()) return;
+        const msg = new Paho.MQTT.Message(isOn ? "1" : "0");
+        msg.destinationName = TOPIC_PREFIX + "command/" + device;
+        client.send(msg);
+      } catch (e) {}
+    }
+
+    connectMQTT();
+  </script>
+</body>
+</html>
