@@ -187,6 +187,20 @@
       </div>
       <div><span id="pillPir" class="state-pill">IDLE</span></div>
     </div>
+
+    <div class="card" id="cardDoor">
+      <div class="card-top">
+        <div>
+          <div class="title">Door Lock (Keypad + LCD)</div>
+          <div class="pin">4&times;4 Keypad (PIN: 2005) &bull; 16&times;2 I2C LCD</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggleDoor" onchange="sendCmd('door', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div><span id="pillDoor" class="state-pill">LOCKED</span></div>
+    </div>
   </main>
 
   <div class="footer-note">
@@ -282,6 +296,10 @@
         markEspOnline();
         if (typeof d.light === "number") setCardState("Light", d.light === 1);
         if (typeof d.fan === "number")   setCardState("Fan", d.fan === 1, "SPINNING", "OFF", "active-green");
+        if (typeof d.door === "number") {
+          const msg = d.door_msg || (d.door === 1 ? "UNLOCKED" : "LOCKED");
+          setCardState("Door", d.door === 1, msg, msg, "active-green");
+        }
 
         if (typeof d.pir_enabled === "number") {
           document.getElementById("togglePir").checked = (d.pir_enabled === 1);
