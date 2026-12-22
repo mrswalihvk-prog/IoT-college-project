@@ -211,7 +211,7 @@
 
     function markEspOffline() {
       espOnline = false;
-      if (brokerConnected) setConn(false, "ESP32 OFFLINE");
+      if (brokerConnected) setConn(false, "DISCONNECTED");
     }
 
     function markEspOnline() {
@@ -233,19 +233,19 @@
           useSSL: true,
           onSuccess: () => {
             brokerConnected = true;
-            setConn(false, "ESP32 OFFLINE");
+            setConn(false, "DISCONNECTED");
             client.subscribe(TOPIC_PREFIX + "status");
             client.subscribe(TOPIC_PREFIX + "telemetry");
           },
           onFailure: () => {
             brokerConnected = false;
             espOnline = false;
-            setConn(false, "BROKER OFFLINE");
+            setConn(false, "DISCONNECTED");
             setTimeout(connectMQTT, 5000);
           }
         });
       } catch (e) {
-        setConn(false, "BROKER OFFLINE");
+        setConn(false, "DISCONNECTED");
       }
     }
 
