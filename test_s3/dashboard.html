@@ -217,7 +217,7 @@
     function markEspOnline() {
       espOnline = true;
       lastEspHeartbeat = Date.now();
-      if (brokerConnected) setConn(true, "ESP32 ONLINE");
+      if (brokerConnected) setConn(true, "LIVE SYNC");
     }
 
     // Watchdog: if ESP32 stops sending 2s heartbeat for >6s, mark offline
