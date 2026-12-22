@@ -199,31 +199,59 @@
     const clientId = "s3_dash_" + Math.random().toString(16).substring(2, 8);
     const client = new Paho.MQTT.Client("broker.hivemq.com", 8884, clientId);
 
+    let brokerConnected = false;
+    let espOnline = false;
+    let lastEspHeartbeat = 0;
+
     function setConn(ok, label) {
       const badge = document.getElementById("connBadge");
       badge.className = "status-badge " + (ok ? "connected" : "disconnected");
       document.getElementById("connText").innerText = label;
     }
 
+    function markEspOffline() {
+      espOnline = false;
+      if (brokerConnected) setConn(false, "ESP32 OFFLINE");
+    }
+
+    function markEspOnline() {
+      espOnline = true;
+      lastEspHeartbeat = Date.now();
+      if (brokerConnected) setConn(true, "ESP32 ONLINE");
+    }
+
+    // Watchdog: if ESP32 stops sending 2s heartbeat for >6s, mark offline
+    setInterval(() => {
+      if (brokerConnected && espOnline && (Date.now() - lastEspHeartbeat > 6000)) {
+        markEspOffline();
+      }
+    }, 1000);
+
     function connectMQTT() {
       try {
         client.connect({
           useSSL: true,
           onSuccess: () => {
-            setConn(true, "LIVE SYNC");
+            brokerConnected = true;
+            setConn(false, "ESP32 OFFLINE");
+            client.subscribe(TOPIC_PREFIX + "status");
             client.subscribe(TOPIC_PREFIX + "telemetry");
           },
           onFailure: () => {
-            setConn(false, "OFFLINE (RETRYING)");
+            brokerConnected = false;
+            espOnline = false;
+            setConn(false, "BROKER OFFLINE");
             setTimeout(connectMQTT, 5000);
           }
         });
       } catch (e) {
-        setConn(false, "OFFLINE");
+        setConn(false, "BROKER OFFLINE");
       }
     }
 
     client.onConnectionLost = () => {
+      brokerConnected = false;
+      espOnline = false;
       setConn(false, "RECONNECTING...");
       setTimeout(connectMQTT, 3000);
     };
@@ -241,9 +269,17 @@
     }
 
     client.onMessageArrived = (message) => {
-      if (message.destinationName !== TOPIC_PREFIX + "telemetry") return;
+      const topic = message.destinationName;
+      if (topic === TOPIC_PREFIX + "status") {
+        if (message.payloadString === "offline") {
+          markEspOffline();
+        }
+        return;
+      }
+      if (topic !== TOPIC_PREFIX + "telemetry") return;
       try {
         const d = JSON.parse(message.payloadString);
+        markEspOnline();
         if (typeof d.light === "number") setCardState("Light", d.light === 1);
         if (typeof d.fan === "number")   setCardState("Fan", d.fan === 1, "SPINNING", "OFF", "active-green");
 
