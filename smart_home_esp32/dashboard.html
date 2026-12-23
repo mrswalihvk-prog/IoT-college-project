@@ -215,6 +215,25 @@
       </div>
       <div><span id="pillBed" class="state-pill">OFF</span></div>
     </div>
+
+    <div class="card" id="cardPump">
+      <div class="card-top">
+        <div>
+          <div class="title">Water Pump (6V Motor)</div>
+          <div class="pin">Relay (G23) &bull; Tank: <span id="tankPct">--</span></div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="togglePump" onchange="sendCmd('pump', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span id="pillPump" class="state-pill">OFF</span>
+        <label style="font-size:0.78rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="toggleAutoPump" onchange="sendCmd('autopump', this.checked)"> Auto-Fill
+        </label>
+      </div>
+    </div>
   </main>
 
   <div class="footer-note">
@@ -307,6 +326,9 @@
         markEspOnline();
         if (typeof d.light === "number") setCardState("Light", d.light === 1);
         if (typeof d.fan === "number")   setCardState("Fan", d.fan === 1, "SPINNING", "OFF", "active-green");
+        if (typeof d.pump === "number")  setCardState("Pump", d.pump === 1, "PUMPING", "OFF", "active-green");
+        if (typeof d.auto_pump === "number") document.getElementById("toggleAutoPump").checked = (d.auto_pump === 1);
+        if (typeof d.tank === "number") document.getElementById("tankPct").innerText = (d.tank >= 0 ? d.tank + "%" : "N/A");
         if (typeof d.bed === "number")   setCardState("Bed", d.bed === 1, d.bed_ir === 1 ? "ON (IR ACTIVE)" : "ON", "OFF");
         if (typeof d.door === "number") {
           const msg = d.door_msg || (d.door === 1 ? "UNLOCKED" : "LOCKED");
