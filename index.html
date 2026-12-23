@@ -201,6 +201,20 @@
       </div>
       <div><span id="pillDoor" class="state-pill">LOCKED</span></div>
     </div>
+
+    <div class="card" id="cardBed">
+      <div class="card-top">
+        <div>
+          <div class="title">Bed Night Light (Yellow LED)</div>
+          <div class="pin">G5 (+ 220 &Omega;) &bull; Bed IR (SP / 3V3)</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggleBed" onchange="sendCmd('bed', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div><span id="pillBed" class="state-pill">OFF</span></div>
+    </div>
   </main>
 
   <div class="footer-note">
@@ -293,6 +307,7 @@
         markEspOnline();
         if (typeof d.light === "number") setCardState("Light", d.light === 1);
         if (typeof d.fan === "number")   setCardState("Fan", d.fan === 1, "SPINNING", "OFF", "active-green");
+        if (typeof d.bed === "number")   setCardState("Bed", d.bed === 1, d.bed_ir === 1 ? "ON (IR ACTIVE)" : "ON", "OFF");
         if (typeof d.door === "number") {
           const msg = d.door_msg || (d.door === 1 ? "UNLOCKED" : "LOCKED");
           setCardState("Door", d.door === 1, msg, msg, "active-green");
