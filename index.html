@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP32-S3 Smart Home — Test Dashboard</title>
+  <title>Smart Home 6-in-1 — Live Dashboard</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -16,6 +16,7 @@
       --blue: #3b82f6;
       --green: #10b981;
       --red: #ef4444;
+      --amber: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
     body {
@@ -29,7 +30,7 @@
     }
     header {
       width: 100%;
-      max-width: 920px;
+      max-width: 1040px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -57,9 +58,9 @@
 
     .grid {
       width: 100%;
-      max-width: 920px;
+      max-width: 1040px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 16px;
     }
     .card {
@@ -81,6 +82,10 @@
       border-color: rgba(16, 185, 129, 0.55);
       box-shadow: 0 8px 24px rgba(16, 185, 129, 0.14);
     }
+    .card.active-amber {
+      border-color: rgba(245, 158, 11, 0.55);
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.14);
+    }
     .card-top {
       display: flex;
       justify-content: space-between;
@@ -100,6 +105,28 @@
     }
     .state-pill.on { background: rgba(16, 185, 129, 0.18); color: #34d399; }
     .state-pill.motion { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+    .state-pill.amber { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+
+    .tank-bar-bg {
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .tank-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+      transition: width 0.4s ease;
+    }
+    .tank-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
 
     .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -116,7 +143,7 @@
 
     .footer-note {
       width: 100%;
-      max-width: 920px;
+      max-width: 1040px;
       margin-top: 18px;
       padding: 12px 16px;
       border-radius: 12px;
@@ -136,21 +163,42 @@
 
   <header>
     <div>
-      <h1>ESP32-S3-N16R8 Test Dashboard</h1>
-      <div class="sub">Relay-Switched Control &bull; Broker: <code>broker.hivemq.com</code></div>
+      <h1>Smart Home 6-in-1 Dashboard</h1>
+      <div class="sub">ESP32 (CP2102) &bull; Broker: <code>broker.hivemq.com</code></div>
     </div>
     <div id="connBadge" class="status-badge disconnected">
       <span class="dot"></span>
-      <span id="connText">CONNECTING...</span>
+      <span id="connText">DISCONNECTED</span>
     </div>
   </header>
 
   <main class="grid">
+    <!-- 1. Water Tank & Pump -->
+    <div class="card" id="cardPump">
+      <div class="card-top">
+        <div>
+          <div class="title">Water Tank &amp; Pump</div>
+          <div class="pin">HC-SR04 (16/35) &bull; Relay K1 (GPIO 23)</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="togglePump" onchange="sendCmd('pump', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="tank-stats">
+        <span id="waterText">0%</span>
+        <span id="distText" style="color: var(--muted);">0 cm</span>
+      </div>
+      <div class="tank-bar-bg"><div class="tank-bar-fill" id="waterFill"></div></div>
+      <div><span id="pillPump" class="state-pill">PUMP OFF</span></div>
+    </div>
+
+    <!-- 2. Room Light -->
     <div class="card" id="cardLight">
       <div class="card-top">
         <div>
           <div class="title">Room Light (LED)</div>
-          <div class="pin">Relay K1 (GPIO 5 &rarr; IN1 &rarr; COM1 / NO1)</div>
+          <div class="pin">GPIO 18 (+ 220 &Omega;) &bull; PIR Auto</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="toggleLight" onchange="sendCmd('light', this.checked)">
@@ -160,11 +208,12 @@
       <div><span id="pillLight" class="state-pill">OFF</span></div>
     </div>
 
+    <!-- 3. Ceiling Fan -->
     <div class="card" id="cardFan">
       <div class="card-top">
         <div>
           <div class="title">Ceiling Fan (DC Motor)</div>
-          <div class="pin">Relay K2 (GPIO 6 &rarr; IN2 &rarr; COM2 / NO2)</div>
+          <div class="pin">Relay K2 (GPIO 19 &rarr; COM2 / NO2)</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="toggleFan" onchange="sendCmd('fan', this.checked)">
@@ -174,11 +223,27 @@
       <div><span id="pillFan" class="state-pill">OFF</span></div>
     </div>
 
+    <!-- 4. Bed Night Light -->
+    <div class="card" id="cardBed">
+      <div class="card-top">
+        <div>
+          <div class="title">Bed Foot Night Light</div>
+          <div class="pin">Yellow LED (GPIO 5) &bull; IR Sensor (SP/36)</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggleBed" onchange="sendCmd('bedlight', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div><span id="pillBed" class="state-pill">OFF</span></div>
+    </div>
+
+    <!-- 5. PIR Motion -->
     <div class="card" id="cardPir">
       <div class="card-top">
         <div>
           <div class="title">HW-416A PIR Auto Mode</div>
-          <div class="pin">Motion Input (GPIO 4)</div>
+          <div class="pin">Motion Input (GPIO 34)</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="togglePir" checked onchange="sendCmd('pir', this.checked)">
@@ -188,11 +253,12 @@
       <div><span id="pillPir" class="state-pill">IDLE</span></div>
     </div>
 
+    <!-- 6. Door Lock -->
     <div class="card" id="cardDoor">
       <div class="card-top">
         <div>
-          <div class="title">Door Lock (Keypad + LCD)</div>
-          <div class="pin">4&times;4 Keypad (PIN: 1346) &bull; 16&times;2 I2C LCD</div>
+          <div class="title">Door Lock (Servo + LCD)</div>
+          <div class="pin">Keypad (PIN: 1346) &bull; SG90 Servo (GPIO 17)</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="toggleDoor" onchange="sendCmd('door', this.checked)">
@@ -210,7 +276,7 @@
 
   <script>
     const TOPIC_PREFIX = "unais_smarthome_2026/";
-    const clientId = "s3_dash_" + Math.random().toString(16).substring(2, 8);
+    const clientId = "esp32_dash_" + Math.random().toString(16).substring(2, 8);
     const client = new Paho.MQTT.Client("broker.hivemq.com", 8884, clientId);
 
     let brokerConnected = false;
@@ -234,7 +300,6 @@
       if (brokerConnected) setConn(true, "LIVE SYNC");
     }
 
-    // Watchdog: if ESP32 stops sending 2s heartbeat for >6s, mark offline
     setInterval(() => {
       if (brokerConnected && espOnline && (Date.now() - lastEspHeartbeat > 6000)) {
         markEspOffline();
@@ -270,7 +335,7 @@
       setTimeout(connectMQTT, 3000);
     };
 
-    function setCardState(name, isOn, onLabel = "ON", offLabel = "OFF", activeClass = "active") {
+    function setCardState(name, isOn, onLabel = "ON", offLabel = "OFF", activeClass = "active", pillClass = "on") {
       const card = document.getElementById("card" + name);
       const pill = document.getElementById("pill" + name);
       const toggle = document.getElementById("toggle" + name);
@@ -278,24 +343,33 @@
       if (card) card.className = "card" + (isOn ? " " + activeClass : "");
       if (pill) {
         pill.innerText = isOn ? onLabel : offLabel;
-        pill.className = "state-pill" + (isOn ? " on" : "");
+        pill.className = "state-pill" + (isOn ? " " + pillClass : "");
       }
     }
 
     client.onMessageArrived = (message) => {
       const topic = message.destinationName;
       if (topic === TOPIC_PREFIX + "status") {
-        if (message.payloadString === "offline") {
-          markEspOffline();
-        }
+        if (message.payloadString === "offline") markEspOffline();
         return;
       }
       if (topic !== TOPIC_PREFIX + "telemetry") return;
       try {
         const d = JSON.parse(message.payloadString);
         markEspOnline();
+
+        if (typeof d.water === "number") {
+          document.getElementById("waterText").innerText = d.water + "%";
+          document.getElementById("waterFill").style.width = d.water + "%";
+        }
+        if (typeof d.dist === "number") {
+          document.getElementById("distText").innerText = d.dist + " cm";
+        }
+
+        if (typeof d.pump === "number")  setCardState("Pump", d.pump === 1, "PUMP RUNNING", "PUMP OFF");
         if (typeof d.light === "number") setCardState("Light", d.light === 1);
         if (typeof d.fan === "number")   setCardState("Fan", d.fan === 1, "SPINNING", "OFF", "active-green");
+        if (typeof d.bed === "number")   setCardState("Bed", d.bed === 1, "NIGHT LIGHT ON", "OFF", "active-amber", "amber");
         if (typeof d.door === "number") {
           const msg = d.door_msg || (d.door === 1 ? "UNLOCKED" : "LOCKED");
           setCardState("Door", d.door === 1, msg, msg, "active-green");

@@ -1,2 +1,4 @@
 # Exclude local sketch with Wi-Fi password from public GitHub push
 test_s3/test_s3.ino
+
+smart_home_esp32/smart_home_esp32.ino
